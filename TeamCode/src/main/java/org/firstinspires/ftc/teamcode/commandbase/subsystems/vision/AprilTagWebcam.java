@@ -76,4 +76,14 @@ public class AprilTagWebcam {
 
         return new Pose(rx, ry, botHeadingRad);
     }
+
+    public boolean isTipped(String name) {
+        AprilTagClusterDetection detection = findTag(name);
+        if (detection == null) return true;
+
+        double pitch = Math.toRadians(RobotConstants.camPitchDeg);
+        double camTagHeight = detection.ftcPose.y * Math.sin(pitch) + detection.ftcPose.z * Math.cos(pitch);
+        double tagHeight = RobotConstants.camHeight + camTagHeight;
+        return tagHeight > RobotConstants.tipHeightThreshold;
+    }
 }

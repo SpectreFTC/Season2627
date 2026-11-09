@@ -40,11 +40,13 @@ public class RobotConstants {
     public static double setVelocity = 725;
     public static double threshold = 50;
     public static double setHoodAngle = 22;
+
+    //APRIL TAG
     public static double camPitchDeg = 32.337;
     public static double fCamOffset = -12.569;
     public static double lCamOffset = -1.573;
-    public static double yawSign = 1;
-
+    public static double tipHeightThreshold = 5.0;
+    public static double camHeight = 12.199;
     public static String currentTag = "BLUE AUDIENCE";
 
 }
