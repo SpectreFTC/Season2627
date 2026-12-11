@@ -8,6 +8,7 @@ import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
+import org.firstinspires.ftc.teamcode.commandbase.subsystems.IntakeSubsystem;
 import org.firstinspires.ftc.teamcode.commandbase.subsystems.ShooterSubsystem;
 import org.firstinspires.ftc.teamcode.globals.RobotHardware;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -20,6 +21,7 @@ public class ShooterSubsystemTuner extends LinearOpMode {
     public static double TURRET_ANGLE = 0;     // degrees, used when AIM_AT_GOAL is false
     public static double HOOD_ANGLE = 30;      // degrees
     public static String ALLIANCE = "BLUE";    // same string your other OpModes pass in
+    public static double intake, transfer;
 
     private static final Pose START_POSE = new Pose(72, 72, 0); // where the robot sits when you press init
 
@@ -31,6 +33,7 @@ public class ShooterSubsystemTuner extends LinearOpMode {
         Follower follower = Constants.create(hardwareMap);//
         follower.setPose(START_POSE);
         ShooterSubsystem shooter = new ShooterSubsystem(robot, ALLIANCE);
+        IntakeSubsystem intakeSubsystem = new IntakeSubsystem(robot);
         shooter.init();
 
         waitForStart();
@@ -41,7 +44,7 @@ public class ShooterSubsystemTuner extends LinearOpMode {
             shooter.setTargetVelocity(VELOCITY);
             shooter.setHoodAngle(HOOD_ANGLE);
             shooter.update();
-
+            intakeSubsystem.setPower(intake, transfer);
             telemetry.addData("target velocity", VELOCITY);
             telemetry.addData("velocity", shooter.getVelocity());
             telemetry.addData("target turret", shooter.getTargetTurretAngle());
