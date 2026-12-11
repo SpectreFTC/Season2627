@@ -21,13 +21,9 @@ public class RobotConstants {
     public static double SHOOTER_kP = 0.07565;
     public static double SHOOTER_kI = 0;
     public static double SHOOTER_kD = 0;
-    public static double SHOOTER_I_ZONE;
-    public static double SHOOTER_MAX_INTEGRAL_VOLTS;
-    public static double hoodServoRange = 25.760525 - 5.252703;
-    public static double hoodServoPositionAtCalibration = 0.16;
-    public static double hoodServoAngleAtCalibration = 5.252703;
-    public static double SHOOTER_DECAY_FACTOR = 1;
-    public static double maxServoPos = 0.89;
+    public static double hoodServoRange = 25.2771449 - 2.7693229; //25.760525
+    public static double hoodServoPositionAtCalibration = 0.09;
+    public static double hoodServoAngleAtCalibration = 2.7693229;
     public static double NOMINAL_VOLTAGE = 12;
     public static double SHOOTER_VELOCITY_TOLERANCE;
     //turret
