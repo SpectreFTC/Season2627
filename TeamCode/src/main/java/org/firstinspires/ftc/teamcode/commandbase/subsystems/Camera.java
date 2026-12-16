@@ -18,11 +18,15 @@ import java.util.List;
 public class Camera implements Subsystem{
 
     private final Limelight3A limelight;
-    private static final int PIPELINE = 0;
     private static final long MAX_AGE_MS = 100;
+    //position in this list = limelight pipeline number
     private static final List<String> NAMES =
             Arrays.asList("RED SCORING", "RED AUDIENCE", "BLUE AUDIENCE", "BLUE SCORING");
-    private static final int VALUES_PER_CLUSTER = 7;
+    //pipeline the limelight was last told to run, -1 = none yet
+    private int pipeline = -1;
+    private long lastSwitchMs = 0;
+    private static final long RETRY_MS = 2000;
+
     private static class Cluster {
         int tags;
         double x, y, z;
@@ -31,30 +35,57 @@ public class Camera implements Subsystem{
     public Camera(Limelight3A limelight) {
         this.limelight = limelight;
     }
-    private Cluster findTag(String name) {
+
+    /**
+     * Picks which cluster the limelight looks for. It only sees one at a time, so stay on one
+     * name until you're done with it. Call it every loop: it only sends when something changed.
+     * Returns true once results for that cluster are coming in, even if no tags are visible.
+     */
+    public boolean lookFor(String name) {
+        int wanted = NAMES.indexOf(name);
+        if (wanted < 0) return false;
+
+        boolean ready = freshOutput(name) != null;
+        long now = System.currentTimeMillis();
+        //ask again if it never switched, like after the limelight lost power and rebooted
+        if (wanted != pipeline || (!ready && now - lastSwitchMs > RETRY_MS)) {
+            pipeline = wanted;
+            lastSwitchMs = now;
+            //own thread so a slow answer can't stall the drive loop
+            new Thread(() -> limelight.pipelineSwitch(wanted)).start();
+        }
+        return ready;
+    }
+
+    //null if the result is old, or came from a different cluster's pipeline
+    private double[] freshOutput(String name) {
         int slot = NAMES.indexOf(name);
         LLResult result = limelight.getLatestResult();
         if (slot < 0 || result == null || result.getStaleness() > MAX_AGE_MS) return null;
-
         double[] out = result.getPythonOutput();
-        int i = slot * VALUES_PER_CLUSTER;
-        if (out[i] < 1) return null;
+        //the script sends 1 to 4 in the last spot to say which cluster it is
+        return Math.round(out[7]) == slot + 1 ? out : null;
+    }
+
+    private Cluster findTag(String name) {
+        double[] out = freshOutput(name);
+        if (out == null || out[0] < 1) return null;
 
         Cluster c = new Cluster();
-        c.tags = (int) out[i];
-        c.x = out[i + 1];
-        c.y = out[i + 2];
-        c.z = out[i + 3];
+        c.tags = (int) out[0];
+        c.x = out[1];
+        c.y = out[2];
+        c.z = out[3];
 
         //the row of tags is always level, so once cam pitch is taken out its direction is the yaw
         double pitch = Math.toRadians(RobotConstants.camPitchDeg);
-        double rowRight = out[i + 4];
-        double rowForward = out[i + 5] * Math.cos(pitch) - out[i + 6] * Math.sin(pitch);
+        double rowRight = out[4];
+        double rowForward = out[5] * Math.cos(pitch) - out[6] * Math.sin(pitch);
         c.yaw = Math.atan2(rowForward, rowRight);
         return c;
     }
 
-    public Pose relocalize(String name, Pose2d tagPose) {
+    public Pose relocalize(String name, Pose2d tagPose, double turretRad) {
         Cluster detection = findTag(name);
         if (detection == null) {
             return null;
@@ -67,7 +98,8 @@ public class Camera implements Subsystem{
 
         //multiply by neg 1 if heading is flipped
         double tag_heading = Math.PI + (yaw);
-        double botHeadingRad = tagPose.getHeading() - tag_heading;
+        double camHeadingRad = tagPose.getHeading() - tag_heading;
+        double botHeadingRad = Math.atan2(Math.sin(camHeadingRad - turretRad), Math.cos(camHeadingRad - turretRad));
 
         //cam to april tag relative pos
         //correct for cam pitch
@@ -75,26 +107,43 @@ public class Camera implements Subsystem{
         double lr = -x;
 
         //camera pos, correcting for heading
-        double cx = tagPose.getX() - (fr * Math.cos(botHeadingRad) - lr * Math.sin(botHeadingRad));
-        double cy = tagPose.getY() - (fr * Math.sin(botHeadingRad) + lr * Math.cos(botHeadingRad));
+        double cx = tagPose.getX() - (fr * Math.cos(camHeadingRad) - lr * Math.sin(camHeadingRad));
+        double cy = tagPose.getY() - (fr * Math.sin(camHeadingRad) + lr * Math.cos(camHeadingRad));
+
+        double tx = cx - (RobotConstants.fCamOffset * Math.cos(camHeadingRad) - RobotConstants.lCamOffset * Math.sin(camHeadingRad));
+        double ty = cy - (RobotConstants.fCamOffset * Math.sin(camHeadingRad) + RobotConstants.lCamOffset * Math.cos(camHeadingRad));
 
         //robot pos, correcting for heading (for cam offsets)
-        double rx = cx - (RobotConstants.fCamOffset * Math.cos(botHeadingRad) - RobotConstants.lCamOffset * Math.sin(botHeadingRad));
-        double ry = cy - (RobotConstants.fCamOffset * Math.sin(botHeadingRad) + RobotConstants.lCamOffset * Math.cos(botHeadingRad));
+        double rx = tx - (RobotConstants.fTurretOffset * Math.cos(botHeadingRad) - RobotConstants.lTurretOffset * Math.sin(botHeadingRad));
+        double ry = ty - (RobotConstants.fTurretOffset * Math.sin(botHeadingRad) + RobotConstants.lTurretOffset * Math.cos(botHeadingRad));
 
         return new Pose(rx, ry, botHeadingRad);
     }
 
     public boolean isTipped(String name) {
         Cluster detection = findTag(name);
-        if (detection == null) return true;
-        return heightOf(detection) > RobotConstants.tipHeightThreshold;
+        return (detection == null);
 
     }
 
     private double heightOf(Cluster c) {
         double pitch = Math.toRadians(RobotConstants.camPitchDeg);
         return RobotConstants.camHeight + c.y * Math.sin(pitch) + c.z * Math.cos(pitch);
+    }
+
+    public boolean isConnected() {
+        return limelight.isConnected();
+    }
+
+    /** One line for telemetry. */
+    public String describe(String name) {
+        if (freshOutput(name) == null) {
+            return "no results from pipeline " + NAMES.indexOf(name) + " (still switching, or wrong script in it)";
+        }
+        Cluster c = findTag(name);
+        if (c == null) return "not seen";
+        return String.format("%d/4 tags  x %.1f  y %.1f  z %.1f  yaw %.1f  height %.1f",
+                c.tags, c.x, c.y, c.z, Math.toDegrees(c.yaw), heightOf(c));
     }
 
     @Override
@@ -104,19 +153,8 @@ public class Camera implements Subsystem{
 
     @Override
     public void init() {
-        limelight.pipelineSwitch(PIPELINE);
+        pipeline = -1;
         limelight.start();
-    }
-
-    public boolean isConnected() {
-        return limelight.isConnected();
-    }
-
-    public String describe(String name) {
-        Cluster c = findTag(name);
-        if (c == null) return "not seen";
-        return String.format("%d/4 tags  x %.1f  y %.1f  z %.1f  yaw %.1f  height %.1f",
-                c.tags, c.x, c.y, c.z, Math.toDegrees(c.yaw), heightOf(c));
     }
 }
 

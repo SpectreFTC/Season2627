@@ -4,9 +4,9 @@ import static org.firstinspires.ftc.teamcode.globals.RobotConstants.*;
 import static org.firstinspires.ftc.teamcode.globals.RobotUtils.normalizeAngleInDegrees;
 
 import com.pedropathing.math.Pose;
-import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
@@ -27,32 +27,29 @@ import java.util.function.Supplier;
 public class ShooterSubsystem implements Subsystem{
     private final DcMotorEx shooterMotor1, shooterMotor2AndTEncoder;
     private final VoltageSensor voltageSensor;
-    private final CRServo turretServo1, turretServo2;
+    private final Servo turretServo1, turretServo2;
     private final ServoEx hoodServo;
     private final PIDFController shooterPowerController = new PIDFController(SHOOTER_kP, SHOOTER_kI, SHOOTER_kD, 0);
-    private final PIDFController turretPowerController = new PIDFController(TURRET_kP, TURRET_kI, TURRET_kD, 0);
     private final ElapsedTime voltageTimer = new ElapsedTime();
     private double lastVelocity, lastTurretAngle, turretOffset, voltage = NOMINAL_VOLTAGE;
-    private double targetVelocity, targetTurretAngle;
-    private String ALLIANCE;
+    private double targetVelocity, targetTurretAngle, turretServoPosition;
+    private String tag;
+    private Pose2d tagPose;
+    private final String ALLIANCE;
     private Command runCommand;
     //(distance, velocity)
     private final InterpLUT shooterDistanceToVelo = new InterpLUT()
-            .add(1, 2)
-            .add(2, 3)
-            .add(3, 4)
-            .add(4,5)
-            .add(5, 6)
-            .add(6, 7)
+            .add(26.982,10000)
+            .add(40.5, 10200)
+            .add(52.25, 10400)
+            .add(60, 11000)
             .createLUT();
     //(distance, angle)
     private final InterpLUT shooterDistanceToHoodAngle = new InterpLUT()
-            .add(1, 2)
-            .add(2, 3)
-            .add(3, 4)
-            .add(4,5)
-            .add(5, 6)
-            .add(6, 7)
+            .add(26.982,10.2)
+            .add(40.5, 16)
+            .add(52.5, 16.3)
+            .add(60, 16.7)
             .createLUT();
 
     public ShooterSubsystem(RobotHardware robot, String ALLIANCE){
@@ -78,7 +75,8 @@ public class ShooterSubsystem implements Subsystem{
     }
 
     public void aimAt(Pose rPose){
-        Pose2d tagPose = rPose.y() > 70.75 ? TagPoses.get(ALLIANCE + " SCORING") : TagPoses.get(ALLIANCE + " AUDIENCE");
+        tag = rPose.x() > 70.75 ? ALLIANCE + " SCORING" : ALLIANCE + " AUDIENCE";
+        tagPose = TagPoses.get(tag);
         double h = rPose.heading();
         double turretX = rPose.x() + TURRET_OFFSET_FORWARD * Math.cos(h) - TURRET_OFFSET_LEFT * Math.sin(h);
         double turretY = rPose.y() + TURRET_OFFSET_FORWARD * Math.sin(h) + TURRET_OFFSET_LEFT * Math.cos(h);
@@ -102,14 +100,22 @@ public class ShooterSubsystem implements Subsystem{
     public double getVelocity(){ return lastVelocity; }
     public double getTurretAngle(){ return lastTurretAngle; }
     public double getTargetTurretAngle(){ return targetTurretAngle; }
+    public double getTurretServoPosition(){ return turretServoPosition; }
     public double getDistance(){ return distance; }
-    private void setTurretAngle(double targetTurretAngle){
-        double error = targetTurretAngle - lastTurretAngle;
-        double power = turretPowerController.calculate(-error, 0) + Math.signum(error) * TURRET_KS;
-        if (Math.abs(error) < TURRET_ANGLE_TOLERANCE) power = 0;
-        power = Range.clip(power, -1, 1);
-        turretServo1.setPower(power);
-        turretServo2.setPower(power);
+    public String getCurrentTag(){return tag;}
+    public Pose2d getCurrentTagPose(){return tagPose;}
+
+    /**
+     * Turret angle (degrees) -> servo position.
+     * TURRET_SERVO_POS_AT_ZERO: servo position where the turret faces 0 (straight forward).
+     * TURRET_DEG_PER_SERVO_POS: turret degrees across the servo's full 0 -> 1 travel (negative flips direction).
+     * TURRET_SERVO2_OFFSET: trim so servo 2 agrees with servo 1; if they disagree they fight each other.
+     */
+    private void setTurretAngle(double angle){
+        double position = TURRET_SERVO_POS_AT_ZERO + angle / TURRET_DEG_PER_SERVO_POS;
+        turretServoPosition = Range.clip(position, 0, 1);
+        turretServo1.setPosition(turretServoPosition);
+        turretServo2.setPosition(Range.clip(position + TURRET_SERVO2_OFFSET, 0, 1));
     }
     private double pickTurretAngle(double angle){
         // same direction, but the version closest to where the turret is already aiming
@@ -157,7 +163,9 @@ public class ShooterSubsystem implements Subsystem{
 
     @Override
     public void update() {
-        lastVelocity = shooterMotor1.getVelocity();
+        shooterPowerController.setPIDF(SHOOTER_kP, SHOOTER_kI, SHOOTER_kD, 0);
+        lastVelocity = -shooterMotor1.getVelocity();
+        // The encoder no longer drives the turret; it only tells isReady() where the turret actually is.
         double lastTPos = shooterMotor2AndTEncoder.getCurrentPosition() + turretOffset;
         turretRawOldPos = lastTPos;
         lastTurretAngle = lastTPos / TICKS_IN_A_REV * 360;
