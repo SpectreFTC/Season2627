@@ -120,6 +120,33 @@ public class Camera implements Subsystem{
         return new Pose(rx, ry, botHeadingRad);
     }
 
+    public Pose getCameraPose(String name, Pose2d tagPose, double turretRad) {
+        Cluster detection = findTag(name);
+        if (detection == null) {
+            return null;
+        }
+
+        double x = detection.x;
+        double y = detection.y;
+        double z = detection.z;
+        double yaw = detection.yaw;
+
+        //multiply by neg 1 if heading is flipped
+        double tag_heading = Math.PI + (yaw);
+        double camHeadingRad = tagPose.getHeading() - tag_heading;
+        double botHeadingRad = Math.atan2(Math.sin(camHeadingRad - turretRad), Math.cos(camHeadingRad - turretRad));
+
+        //cam to april tag relative pos
+        //correct for cam pitch
+        double fr = (y * Math.cos(Math.toRadians(RobotConstants.camPitchDeg))) - (z * Math.sin(Math.toRadians(RobotConstants.camPitchDeg)));
+        double lr = -x;
+
+        //camera pos, correcting for heading
+        double cx = tagPose.getX() - (fr * Math.cos(camHeadingRad) - lr * Math.sin(camHeadingRad));
+        double cy = tagPose.getY() - (fr * Math.sin(camHeadingRad) + lr * Math.cos(camHeadingRad));
+
+        return new Pose(cx, cy, turretRad);
+    }
     public boolean isTipped(String name) {
         Cluster detection = findTag(name);
         return (detection == null);

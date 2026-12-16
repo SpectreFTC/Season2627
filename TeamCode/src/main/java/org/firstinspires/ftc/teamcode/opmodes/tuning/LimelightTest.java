@@ -81,11 +81,13 @@ public class LimelightTest extends LinearOpMode {
             tele.addData("Sees", camera.describe(name));
 
             Pose pose = camera.relocalize(name, TagPoses.get(name), Math.toRadians(turretDeg));
+            Pose cameraPose = camera.getCameraPose(name, TagPoses.get(name), Math.toRadians(turretDeg));
             if (pose != null) {
                 tele.addData("Robot x", "%.1f", pose.x());
                 tele.addData("Robot y", "%.1f", pose.y());
                 tele.addData("Robot heading", "%.1f deg", Math.toDegrees(pose.heading()));
                 tele.addData("isTipped", camera.isTipped(name));
+                tele.addData("Camera pose", cameraPose);
             }
             tele.update();
             sleep(20);
