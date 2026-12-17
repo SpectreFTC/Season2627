@@ -1,21 +1,24 @@
 package org.firstinspires.ftc.teamcode.commandbase.subsystems;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.seattlesolvers.solverslib.geometry.Pose2d;
 
-import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.globals.RobotConstants;
-import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
-import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.Arrays;
 import java.util.List;
 
+@Config
 public class Camera implements Subsystem{
+
+    //---- Dashboard knob (Configuration > Camera) ----
+    //botHeading = camHeading + TURRET_SIGN * turretAngle. With your numbers the camera heading goes
+    //DOWN when the turret reading goes UP, so this has to be +1. If the heading gets WORSE when you
+    //turn the turret, set it to -1.
+    public static double TURRET_SIGN = 1;
 
     private final Limelight3A limelight;
     private static final long MAX_AGE_MS = 100;
@@ -31,6 +34,7 @@ public class Camera implements Subsystem{
         int tags;
         double x, y, z;
         double yaw; //radians, already corrected for cam pitch
+        double r4, r5, r6; //raw row direction from the script, for telemetry
     }
     public Camera(Limelight3A limelight) {
         this.limelight = limelight;
@@ -76,6 +80,9 @@ public class Camera implements Subsystem{
         c.x = out[1];
         c.y = out[2];
         c.z = out[3];
+        c.r4 = out[4];
+        c.r5 = out[5];
+        c.r6 = out[6];
 
         //the row of tags is always level, so once cam pitch is taken out its direction is the yaw
         double pitch = Math.toRadians(RobotConstants.camPitchDeg);
@@ -83,6 +90,10 @@ public class Camera implements Subsystem{
         double rowForward = out[5] * Math.cos(pitch) - out[6] * Math.sin(pitch);
         c.yaw = Math.atan2(rowForward, rowRight);
         return c;
+    }
+
+    private static double wrap(double a) {
+        return Math.atan2(Math.sin(a), Math.cos(a));
     }
 
     public Pose relocalize(String name, Pose2d tagPose, double turretRad) {
@@ -99,7 +110,7 @@ public class Camera implements Subsystem{
         //multiply by neg 1 if heading is flipped
         double tag_heading = Math.PI + (yaw);
         double camHeadingRad = tagPose.getHeading() - tag_heading;
-        double botHeadingRad = Math.atan2(Math.sin(camHeadingRad - turretRad), Math.cos(camHeadingRad - turretRad));
+        double botHeadingRad = wrap(camHeadingRad + TURRET_SIGN * turretRad);
 
         //cam to april tag relative pos
         //correct for cam pitch
@@ -134,7 +145,6 @@ public class Camera implements Subsystem{
         //multiply by neg 1 if heading is flipped
         double tag_heading = Math.PI + (yaw);
         double camHeadingRad = tagPose.getHeading() - tag_heading;
-        double botHeadingRad = Math.atan2(Math.sin(camHeadingRad - turretRad), Math.cos(camHeadingRad - turretRad));
 
         //cam to april tag relative pos
         //correct for cam pitch
@@ -169,8 +179,10 @@ public class Camera implements Subsystem{
         }
         Cluster c = findTag(name);
         if (c == null) return "not seen";
-        return String.format("%d/4 tags  x %.1f  y %.1f  z %.1f  yaw %.1f  height %.1f",
-                c.tags, c.x, c.y, c.z, Math.toDegrees(c.yaw), heightOf(c));
+        return String.format("%d/4 tags  x %.1f  y %.1f  z %.1f  yaw %.1f  height %.1f"
+                        + "  || pitch used %.1f  raw row %.2f %.2f %.2f",
+                c.tags, c.x, c.y, c.z, Math.toDegrees(c.yaw), heightOf(c),
+                RobotConstants.camPitchDeg, c.r4, c.r5, c.r6);
     }
 
     @Override
@@ -184,4 +196,3 @@ public class Camera implements Subsystem{
         limelight.start();
     }
 }
-

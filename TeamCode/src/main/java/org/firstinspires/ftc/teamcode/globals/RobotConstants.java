@@ -42,7 +42,7 @@ public class RobotConstants {
     public static double turretRawOldPos; //at the init() of auto, make sure to define this at 0
     public static double TURRET_OFFSET_FORWARD = 0, TURRET_OFFSET_LEFT = 0;
     //camera
-    public static double camPitchDeg = 32.337;
+    public static double camPitchDeg = 90;
 //    public static double fCamOffset = 7.36;
     public static double fCamOffset = 0;
 
