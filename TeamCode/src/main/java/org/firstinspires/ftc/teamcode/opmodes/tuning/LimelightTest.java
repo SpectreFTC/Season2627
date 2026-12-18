@@ -36,9 +36,8 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 @TeleOp(name = "Limelight Test", group = "Test")
 public class LimelightTest extends LinearOpMode {
 
-    public enum Cluster { RED_SCORING, RED_AUDIENCE, BLUE_AUDIENCE, BLUE_SCORING }
+    public static String name = "RED AUDIENCE";
     public GoBildaPinpointDriver odo;
-    public static Cluster CLUSTER = Cluster.RED_AUDIENCE;
     Follower follower;
 
     public static boolean relocalize = false;
@@ -59,7 +58,6 @@ public class LimelightTest extends LinearOpMode {
         turretEncoder.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         double turretOffset = RobotConstants.turretRawOldPos;
 
-        Cluster last = null;
         long switchStartMs = 0;
         long switchTookMs = -1;
 
@@ -70,16 +68,6 @@ public class LimelightTest extends LinearOpMode {
             //save it, so ShooterSubsystem starts from the right angle in the next OpMode
             RobotConstants.turretRawOldPos = turretRaw;
             double turretDeg = turretRaw / TICKS_IN_A_REV * 360;
-
-            if (CLUSTER == null) CLUSTER = Cluster.RED_AUDIENCE;
-            Cluster selected = CLUSTER;
-            if (selected != last) {
-                last = selected;
-                switchStartMs = System.currentTimeMillis();
-                switchTookMs = -1;
-            }
-            //RED_AUDIENCE -> "RED AUDIENCE", the name Camera and TagPoses use
-            String name = selected.name().replace('_', ' ');
 
             Pose pose = camera.relocalize(name, TagPoses.get(name), Math.toRadians(turretDeg));
             Pose cameraPose = camera.getCameraPose(name, TagPoses.get(name), Math.toRadians(turretDeg));
