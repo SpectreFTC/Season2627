@@ -60,10 +60,15 @@ public class MainTeleop {
         bulk.clearCache();
         shooter.setTargetVelocity(velo);
         shooter.setHoodAngle(angle);
-        shooter.setTargetTurretAngle(0);
+        shooter.aimAt(follower.pose());
         intakeMode = readIntakeMode();
         scheduler.run();
-        ManualDrive.driveOrHold(follower, gamepadEx.getLeftY(), -gamepadEx.getLeftX(), -gamepadEx.getRightX());
+        if(gamepad2.dpad_down){
+            ManualDrive.driveOrHold(follower, gamepadEx.getLeftY(), -gamepadEx.getLeftX(), -gamepadEx.getRightX());
+        }else{
+            follower.manual(gamepadEx.getLeftY(), -gamepadEx.getLeftX(), -gamepadEx.getRightX());
+        }
+
         shooter.update();
         follower.update();
         if(gamepadEx.wasJustPressed(GamepadKeys.Button.RIGHT_BUMPER)) {
