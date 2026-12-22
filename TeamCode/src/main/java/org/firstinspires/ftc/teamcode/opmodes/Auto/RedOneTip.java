@@ -24,7 +24,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 public class RedOneTip extends OpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    private final Pose start = poseFactory.of(55.3327, 8.6376, 90);
+    private final Pose start = poseFactory.of(55.3327, 8.6376, 180);
     private final Pose path1 = poseFactory.of(8.169, 8.4609, 180);
     private final Pose path1Control1 = poseFactory.of(36.1481, 7.8475, 0);
     private final Pose point2 = poseFactory.of(22.6672, 8.4706, 180);
@@ -75,13 +75,18 @@ public class RedOneTip extends OpMode {
         c.schedule(
                 new SequentialCommandGroup(
                         new InstantCommand(()->shooterSubsystem.setTargetTurretAngle(-90)),
-                        new InstantCommand(()->shooterSubsystem.setTargetVelocity(10200)),
+                        new InstantCommand(()->shooterSubsystem.setTargetVelocity(10600)),
                         new InstantCommand(()->shooterSubsystem.setHoodAngle(17)),
-                        new WaitCommand(1000),
+                        new WaitCommand(1500),
                         new InstantCommand(intake::shoot),
                         new WaitCommand(3000),
                         new InstantCommand(intake::intake),
-                        new FollowPathCommand(f, Paths.path(path1(), path2(), path3(), path4())),
+                        new FollowPathCommand(f, path1(), 0.4).withTimeout(4000),
+                        new FollowPathCommand(f, path2(), true, 0.8),
+                        new FollowPathCommand(f, path3(), 0.4).withTimeout(4000),
+                        new FollowPathCommand(f, path4()),
+                        new InstantCommand(()->shooterSubsystem.setTargetVelocity(10100)),
+                        new InstantCommand(()->shooterSubsystem.setHoodAngle(15)),
                         new InstantCommand(intake::shoot),
                         new WaitCommand(3000),
                         new FollowPathCommand(f, path5()),

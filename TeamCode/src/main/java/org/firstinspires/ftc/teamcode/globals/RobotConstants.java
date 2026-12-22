@@ -33,7 +33,7 @@ public class RobotConstants {
     public static double NOMINAL_VOLTAGE = 12;
     public static double SHOOTER_VELOCITY_TOLERANCE = 100;
     //turret
-    public static double TURRET_MIN_ANGLE = -160, TURRET_MAX_ANGLE = 160;
+    public static double TURRET_MIN_ANGLE = -180, TURRET_MAX_ANGLE = 180;
     public static double TURRET_DEG_PER_SERVO_POS = 240;   // turret degrees across the servo's full 0 → 1 travel
     public static double TURRET_SERVO_POS_AT_ZERO = 0.5 + 4/TURRET_DEG_PER_SERVO_POS; // servo position where the turret faces forward
     public static double TURRET_SERVO2_OFFSET = 0;         // trim so servo 2 agrees with servo 1
@@ -42,7 +42,7 @@ public class RobotConstants {
     public static double turretRawOldPos; //at the init() of auto, make sure to define this at 0
     public static double TURRET_OFFSET_FORWARD = 0, TURRET_OFFSET_LEFT = 0;
     //camera
-    public static double camPitchDeg = 32.337;
+    public static double camPitchDeg = 90;
 //    public static double fCamOffset = 7.36;
     public static double fCamOffset = 0;
 
