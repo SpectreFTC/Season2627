@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes.Test;
+package org.firstinspires.ftc.teamcode.opmodes.tuning;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -10,8 +10,8 @@ import com.qualcomm.robotcore.util.Range;
 import org.firstinspires.ftc.teamcode.globals.RobotHardware;
 
 /**
- * Pick a device in FTC Dashboard > Configuration > HardwareTest.
- *   Motors: set POWER.   Servos: set POSITION.   NONE: nothing runs.
+ * - Pick up to 2 devices in FTC Dashboard > Configuration > HardwareTest.
+ * - Motors: set POWER.   Servos: set POSITION.   NONE: nothing runs.
  */
 @Config
 @TeleOp(name = "Hardware Test", group = "Test")
@@ -24,9 +24,13 @@ public class HardwareTest extends OpMode {
         flowerServo, blockerServo, hoodServo, turretServo1, turretServo2
     }
 
-    public static Device DEVICE = Device.NONE;
-    public static double POWER = 0;      // used when a motor is selected
-    public static double POSITION = 0.5; // used when a servo is selected
+    public static Device DEVICE_1 = Device.NONE;
+    public static double POWER_1 = 0;       // used when DEVICE_1 is a motor
+    public static double POSITION_1 = 0.5;  // used when DEVICE_1 is a servo
+
+    public static Device DEVICE_2 = Device.NONE;
+    public static double POWER_2 = 0;       // used when DEVICE_2 is a motor
+    public static double POSITION_2 = 0.5;  // used when DEVICE_2 is a servo
 
     private RobotHardware r;
 
@@ -38,17 +42,35 @@ public class HardwareTest extends OpMode {
 
     @Override
     public void loop() {
-        r.leftFront.setPower(DEVICE == Device.leftFront ? POWER : 0);
-        r.rightFront.setPower(DEVICE == Device.rightFront ? POWER : 0);
-        r.leftBack.setPower(DEVICE == Device.leftBack ? POWER : 0);
-        r.rightBack.setPower(DEVICE == Device.rightBack ? POWER : 0);
-        r.intakeMotor.setPower(DEVICE == Device.intakeMotor ? POWER : 0);
-        r.transferMotor.setPower(DEVICE == Device.transferMotor ? POWER : 0);
-        r.shooterMotor1.setPower(DEVICE == Device.shooterMotor1 ? POWER : 0);
-        r.shooterMotor2.setPower(DEVICE == Device.shooterMotor2 ? POWER : 0);
+        // Stop all motors first, then apply power to any selected motor
+        r.leftFront.setPower(motorPower(Device.leftFront));
+        r.rightFront.setPower(motorPower(Device.rightFront));
+        r.leftBack.setPower(motorPower(Device.leftBack));
+        r.rightBack.setPower(motorPower(Device.rightBack));
+        r.intakeMotor.setPower(motorPower(Device.intakeMotor));
+        r.transferMotor.setPower(motorPower(Device.transferMotor));
+        r.shooterMotor1.setPower(motorPower(Device.shooterMotor1));
+        r.shooterMotor2.setPower(motorPower(Device.shooterMotor2));
 
-        double pos = Range.clip(POSITION, 0, 1);
-        switch (DEVICE) {
+        double pos1 = Range.clip(POSITION_1, 0, 1);
+        double pos2 = Range.clip(POSITION_2, 0, 1);
+
+        applyServo(DEVICE_1, pos1);
+        applyServo(DEVICE_2, pos2);
+
+        telemetry.addData("Device 1", "%s | Pwr: %.2f | Pos: %.2f", DEVICE_1, POWER_1, pos1);
+        telemetry.addData("Device 2", "%s | Pwr: %.2f | Pos: %.2f", DEVICE_2, POWER_2, pos2);
+        telemetry.update();
+    }
+
+    private double motorPower(Device d) {
+        if (DEVICE_1 == d) return POWER_1;
+        if (DEVICE_2 == d) return POWER_2;
+        return 0;
+    }
+
+    private void applyServo(Device d, double pos) {
+        switch (d) {
             case flowerServo: r.flowerServo.setPosition(pos); break;
             case blockerServo: r.blockerServo.setPosition(pos); break;
             case hoodServo: r.hoodServo.setPosition(pos); break;
@@ -56,10 +78,6 @@ public class HardwareTest extends OpMode {
             case turretServo2: r.turretServo2.setPosition(pos); break;
             default: break;
         }
-
-        telemetry.addData("Device", DEVICE);
-        telemetry.addData("Power / Position", "%.2f / %.2f", POWER, pos);
-        telemetry.update();
     }
 
     @Override
